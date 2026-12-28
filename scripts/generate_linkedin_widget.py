@@ -10,6 +10,7 @@ returns HTTP 999 / authwall), and generates:
 """
 
 import datetime
+import hashlib
 import html
 import json
 import os
@@ -147,8 +148,13 @@ def main():
     if cfg.get("try_public_linkedin_refresh", True):
         try_fetch_linkedin_metadata(cfg["profile_url"], avatar_dest)
 
-    month_stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m")
-    snippet = build_widget_html(cfg, month_stamp)
+    if os.path.exists(avatar_dest):
+        with open(avatar_dest, "rb") as f:
+            cache_bust = hashlib.sha256(f.read()).hexdigest()[:8]
+    else:
+        cache_bust = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m")
+
+    snippet = build_widget_html(cfg, cache_bust)
     embed_page = build_embed_page(snippet, cfg["name"])
 
     with open(OUT_SNIPPET, "w", encoding="utf-8") as f:
@@ -156,7 +162,7 @@ def main():
     with open(OUT_EMBED, "w", encoding="utf-8") as f:
         f.write(embed_page)
 
-    print(f"Generated {OUT_SNIPPET} and {OUT_EMBED} (version {month_stamp}).")
+    print(f"Generated {OUT_SNIPPET} and {OUT_EMBED} (avatar hash {cache_bust}).")
 
 
 if __name__ == "__main__":
